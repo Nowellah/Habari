@@ -1,0 +1,23 @@
+Fri Nov  6 12:38:39 EAT 2026
+STUDIO-2.local
+Apple M1 Max
+      Model Name: Mac Studio
+      Chip: Apple M1 Max
+      Total Number of Cores: 10 (8 performance and 2 efficiency)
+      Memory: 64 GB
+      Chipset Model: Apple M1 Max
+      Total Number of Cores: 24
+Loading weights:   0%|          | 0/515 [00:00<?, ?it/s]Loading weights: 100%|██████████| 515/515 [00:00<00:00, 7987.73it/s]
+synthetic_test: n=90  severity 3-4 recall=1.00 (95% CI 0.93-1.00)  missed=0  category macro-F1=0.84
+hard_test: n=23  severity 3-4 recall=1.00 (95% CI 0.82-1.00)  missed=0  category macro-F1=0.92
+hard_test_v2: n=36  severity 3-4 recall=0.92 (95% CI 0.76-0.98)  missed=2  category macro-F1=0.73
+benign_test: n=38  false alarms=15 (rate 0.39, 95% CI 0.26-0.55)
+hardware: {'machine': 'macOS-15.7.8-arm64-arm-64bit-Mach-O', 'python': '3.13.5', 'torch': '2.13.0', 'mps_available': True, 'cuda_available': False}  run time: 61.4 s  model: facebook/bart-large-mnli
+wrote /Users/team01/habari_zeroshot/eval/results/metrics_zeroshot_bart-large-mnli.json
+Loading weights:   0%|          | 0/202 [00:00<?, ?it/s]Loading weights: 100%|██████████| 202/202 [00:00<00:00, 8828.73it/s]
+synthetic_test: n=90  severity 3-4 recall=1.00 (95% CI 0.93-1.00)  missed=0  category macro-F1=0.71
+hard_test: n=23  severity 3-4 recall=1.00 (95% CI 0.82-1.00)  missed=0  category macro-F1=0.99
+hard_test_v2: n=36  severity 3-4 recall=0.92 (95% CI 0.76-0.98)  missed=2  category macro-F1=0.69
+benign_test: n=38  false alarms=11 (rate 0.29, 95% CI 0.17-0.45)
+hardware: {'machine': 'macOS-15.7.8-arm64-arm-64bit-Mach-O', 'python': '3.13.5', 'torch': '2.13.0', 'mps_available': True, 'cuda_available': False}  run time: 46.9 s  model: MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7
+wrote /Users/team01/habari_zeroshot/eval/results/metrics_zeroshot_mDeBERTa-v3-base-xnli-multilingual-nli-2mil7.json
