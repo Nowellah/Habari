@@ -113,6 +113,8 @@
     "hurt_yes": "Yes, I am hurt",
     "hurt_no": "No, I am not hurt",
       "skip": "Skip",
+      "hurt_yes": "Yes, I am hurt",
+      "hurt_no": "No, I am not hurt",
       "feel_little": "A little",
       "feel_lot": "A lot",
       "feel_scared": "Scared",
