@@ -45,6 +45,44 @@ class OfficerCaseTests(TestCase):
     def test_only_reviewed_replies_can_be_sent(self):
         self.assertEqual(self.client.post(self.url("reply"), {"template": "anything I like"}).status_code, 400)
 
+    def test_officer_can_type_a_reply(self):
+        r = self.client.post(self.url("reply"), {"message": "  Hello, we are here with you.  "})
+        self.assertEqual(r.status_code, 302)
+        c = Case.objects.get(pk=self.case.pk)
+        self.assertIsNotNone(c.first_response_at)
+        self.assertTrue(c.messages.filter(direction="out", text__contains="we are here with you").exists())
+
+    def test_typed_reply_is_length_limited(self):
+        self.client.post(self.url("reply"), {"message": "x" * 2000})
+        sent = self.case.messages.filter(direction="out").first()
+        self.assertLessEqual(len(sent.text), 600 + 200)
+
+    def test_empty_reply_is_rejected(self):
+        self.assertEqual(self.client.post(self.url("reply"), {"message": "   "}).status_code, 400)
+
+    def test_officer_can_send_a_voice_reply(self):
+        import shutil, tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, media, True)
+        audio = SimpleUploadedFile("reply.webm", b"\x1a\x45\xdf\xa3" + b"\x00" * 400, content_type="audio/webm")
+        with override_settings(MEDIA_ROOT=media):
+            r = self.client.post(self.url("reply"), {"audio": audio})
+        self.assertEqual(r.status_code, 302)
+        sent = self.case.messages.filter(direction="out", text__startswith="[voice:").first()
+        self.assertIsNotNone(sent)
+        with override_settings(MEDIA_ROOT=media):
+            page = self.client.get(self.url())
+            self.assertContains(page, "reply-audio/" + sent.text[7:-1])
+            played = self.client.get(self.url("reply-audio/" + sent.text[7:-1]))
+        self.assertEqual(played.status_code, 200)
+        self.assertIsNotNone(Case.objects.get(pk=self.case.pk).first_response_at)
+
+    def test_a_recording_that_is_not_audio_is_refused(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        bad = SimpleUploadedFile("reply.webm", b"<html>" * 100, content_type="audio/webm")
+        self.assertEqual(self.client.post(self.url("reply"), {"audio": bad}).status_code, 400)
+
     def test_send_referrals_button(self):
         self.client.post(self.url("refer"))
         self.assertEqual(Referral.objects.filter(case=self.case).count(), 4)
