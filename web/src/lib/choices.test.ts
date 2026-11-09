@@ -13,6 +13,6 @@ describe("choices", () => {
   it("names languages and picks a spoken language", () => {
     expect(languageName("lg")).toBe("Luganda");
     expect(spokenLanguageFor("lg")).toBe("lg");
-    expect(spokenLanguageFor("sw")).toBe("en");
+    expect(spokenLanguageFor("sw")).toBe("sw");
   });
 });
