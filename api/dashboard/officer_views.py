@@ -10,11 +10,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from channels import proofs, voice_notes
+from channels import proofs, voice_notes, voice_replies
 from core import allocation, followup, linking, router, sla
 from core.harm import picks
 from core.messages import _messages
-from core.models import Case, Officer, Partner
+from core.models import Case, Message, Officer, Partner
 from dashboard.views import is_supervisor, require_staff_role
 
 CLOSE_REASONS = {
@@ -74,6 +74,21 @@ def case_voice(request, code, evidence_id):
 
 
 @login_required
+def case_reply_audio(request, code, name):
+    """A voice reply an officer sent, so it can be played back on the case."""
+    case = _case(request, code)
+    if not case.messages.filter(direction="out", text=voice_replies.marker(name)).exists():
+        raise Http404("recording not found")
+    try:
+        audio = open(voice_replies.path_for(name), "rb")
+    except (ValueError, OSError):
+        raise Http404("recording not found")
+    response = FileResponse(audio, content_type=voice_replies.content_type(name))
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@login_required
 def case_proof(request, code, evidence_id):
     """A screenshot or PDF the child added, for the officer on the case only."""
     case = _case(request, code)
@@ -104,21 +119,33 @@ def case_ack(request, code):
     return redirect("case_detail", code=case.code)
 
 
+MAX_REPLY_CHARS = 600
+
+
 @login_required
 @require_POST
 def case_reply(request, code):
     case = _case(request, code)
-    text = _replies().get(request.POST.get("template", ""))
-    if text is None:  # only reviewed replies reach a child
-        return HttpResponseBadRequest("Choose one of the reviewed replies.")
-    followup.send_to_child(case, text)
+    custom = request.POST.get("message", "").strip()
+    recording = request.FILES.get("audio")
+    voice_name = voice_replies.save(recording.read(voice_replies.MAX_BYTES + 1)) if recording else None
+    if recording and voice_name is None:
+        return HttpResponseBadRequest("That recording could not be used. Record again (up to 4 MB).")
+    text = custom[:MAX_REPLY_CHARS] if custom else _replies().get(request.POST.get("template", ""))
+    if voice_name:
+        Message.objects.create(case=case, direction="out", text=voice_replies.marker(voice_name), channel=case.channel)
+        followup.send_to_child(case, text or "A helper left you a voice message. Open your case page to listen.")
+    elif not text:
+        return HttpResponseBadRequest("Write a reply, record one, or choose a reviewed one.")
+    else:
+        followup.send_to_child(case, text)
     now = timezone.now()
     case.ack_at = case.ack_at or now
     case.first_response_at = case.first_response_at or now
     if case.status in (Case.Status.RECEIVED, Case.Status.TRIAGED, Case.Status.ASSIGNED):
         case.status = Case.Status.IN_PROGRESS
     case.save(update_fields=["ack_at", "first_response_at", "status"])
-    sla.once(case, "first_response", f"reply '{request.POST['template']}' by {request.user.get_username()}")
+    sla.once(case, "first_response", f"{'voice' if voice_name else 'written' if custom else 'reviewed'} reply by {request.user.get_username()}")
     return redirect("case_detail", code=case.code)
 
 
