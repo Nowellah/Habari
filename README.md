@@ -13,6 +13,7 @@ A child can report something that happened online from almost any door: SMS, USS
 | [Third-party and AI tools](api/docs/third_party.md) | Every library, model, service and AI tool used, with licences |
 | [Business case](docs/BUSINESS_CASE.md) | Users, business model, costs, route to adoption |
 | [Demo video script](docs/DEMO_VIDEO_SCRIPT.md) | The 3-minute demo, pitch points and likely judge questions |
+| [Progress and checklist](docs/PROGRESS.md) | What is done, what is left before the code freeze, known limits |
 | Live results | `/metrics` (evaluation) and `/about/status` (what is Built, Simulated or Planned) |
 
 ## Repo layout
