@@ -206,6 +206,8 @@ export default function Chat() {
                 onChange={(e) => setSpoken(e.target.value as SpokenLanguage)}>
                 <option value="en">English</option>
                 <option value="lg">Luganda</option>
+                <option value="rn">Runyankore</option>
+                <option value="sw">Swahili</option>
               </select>
             </label>
             {speakable && (
