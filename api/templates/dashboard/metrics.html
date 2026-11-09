@@ -58,6 +58,17 @@
   {% endfor %}
 
   <div class="card">
+    {% if testbed %}
+    <h2>Run on the Testbed workstation</h2>
+    <p class="muted">The same test sets with a zero-shot model added on top of the rules. The rules stay the default.</p>
+    <table>
+      <tr><th>Model</th><th>Hardware</th><th>Serious caught (hard set 2)</th><th>False alarms (harmless)</th><th>Run time</th></tr>
+      {% for r in testbed %}
+      <tr><td>{{ r.model }}</td><td>{{ r.gpu }}, {{ r.machine }}</td><td>{{ r.caught }} of {{ r.serious }} ({{ r.missed }} missed)</td><td>{{ r.false_alarms }} of {{ r.benign_n }} ({{ r.rate|floatformat:2 }})</td><td>{{ r.seconds }} s</td></tr>
+      {% endfor %}
+    </table>
+    {% endif %}
+
     <h2>Limits</h2>
     <ul>{% for c in data.caveats %}<li>{{ c }}</li>{% endfor %}</ul>
     <p class="muted">Every error is listed in eval/results/errors.csv.</p>
