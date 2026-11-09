@@ -59,3 +59,20 @@ A false alarm costs an officer a few minutes. A miss can cost a child's safety. 
 2. Turn on the **zero-shot classifier** slot (a multilingual NLI model on the Testbed GPU) to catch wording that rules miss, like the two misses above.
 3. **Sunbird** language ID and translation, so Luganda and Swahili messages are read rather than sent straight to a person.
 4. Native-speaker review of every Luganda, Swahili and Runyankore term.
+
+## Testbed run: zero-shot models on the Testbed workstation
+
+On 6 Nov 2026 (12:38 EAT) we ran the same four test sets with a zero-shot classifier added on top of the rules, on the Testbed Mac Studio assigned to our team (Apple M1 Max, 64 GB, 24-core GPU used through PyTorch MPS, PyTorch 2.13.0, Python 3.13.5). The machine is not the NVIDIA GPU workstation. Command: `python eval/scripts/run_all.py --zeroshot <model>` with `AI_ZEROSHOT_DEVICE=mps`. Raw output is in `api/eval/results/testbed_run.txt` and `metrics_zeroshot_*.json`.
+
+| Setup | Hard set 2: serious caught | Hard set 2: category F1 | Synthetic: category F1 | Harmless messages: false alarms | Run time (187 messages) |
+|---|---|---|---|---|---|
+| Rules only (default) | 24 of 26 | 0.65 | 0.84 | 10 of 38 (0.26) | about 1 s (CPU) |
+| Rules + facebook/bart-large-mnli | 24 of 26 | 0.73 | 0.84 | 15 of 38 (0.39) | 61 s |
+| Rules + mDeBERTa-v3 multilingual NLI | 24 of 26 | 0.69 | 0.71 | 11 of 38 (0.29) | 47 s |
+
+What this shows:
+- Neither model caught a serious case the rules had missed, so false negatives did not improve.
+- Both raised more false alarms. A classifier can only raise severity, so this is expected.
+- Category labels improved a little on hard set 2 but fell for the multilingual model on the synthetic set.
+- We therefore keep the rules as the default and leave the classifier optional (`AI_ZEROSHOT_MODEL`). Next steps: tune the confidence threshold (now 0.7) and fine-tune on labelled data.
+- Same caveats as above: small, synthetic sets written by the team. Models were used as published and no model was trained or fine-tuned for this run.
