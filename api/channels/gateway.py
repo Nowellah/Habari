@@ -92,12 +92,15 @@ def _words(text):
 def _reply_language(reporter, text, language):
     """Pick the language to answer in, and remember it on the reporter.
 
-    Order: a language the channel told us, a Luganda greeting, a message we can confidently
-    place, then what the child chose or wrote before. Short or unclear text keeps the last one.
+    Order: a language the channel told us, then the language already kept for this child (it
+    stays the same for the whole conversation), then a Luganda greeting or a message we can
+    confidently place. Short or unclear text keeps the last one.
     """
     supported = reply_languages()
     if language in supported:
         return language
+    if reporter.language in supported:
+        return reporter.language
     lowered = _words(text)
     detected = None
     if lowered in LUGANDA_GREETINGS:
