@@ -60,7 +60,7 @@ flowchart LR
 |---|---|
 | `api/channels/` | Gateway and adapters: SMS, USSD, bot, web chat, voice notes (a WhatsApp adapter is in the code but not part of the pilot) |
 | `api/core/` | Case engine: models, first-pass rules, AI triage hook, allocation, referral router, SLA clocks, alerts, follow-up |
-| `api/ai_service/` | FastAPI service: lexicon (`lexicon.yaml`), rule engine (`engine/`), language ID, speech to text, Sunbird client |
+| `api/ai_service/` | Library used in-process by Django: lexicon (`lexicon.yaml`), rule engine (`engine/`), knowledge-base retrieval, optional zero-shot classifier, optional local vision check of uploaded proof, language ID, speech to text, Sunbird client |
 | `api/dashboard/` | Officer dashboard, case pages, partner board, heat map, `/metrics`, `/about/status` |
 | `api/partners_mock/` | Simulated partners that acknowledge referrals (stand-ins for Sauti 116, Police, UCC) |
 | `api/polls/`, `api/kb/` | U-Report style polls; safety tips knowledge base |
