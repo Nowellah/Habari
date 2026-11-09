@@ -33,7 +33,7 @@ export interface TrackStep { key: string; title: string; detail: string; state: 
 export interface CaseTrack {
   code: string; closed: boolean; headline: string; steps: TrackStep[];
   opened_at: string; closed_at: string | null; took: string; goal: string;
-  messages: { text: string; at: string }[];
+  messages: { text: string; at: string; audio?: string }[];
 }
 export type TrackResult = { ok: true; data: CaseTrack } | { ok: false; needsWord: boolean; message: string };
 
@@ -45,6 +45,40 @@ export async function getCaseStatus(code: string, word: string): Promise<TrackRe
   if (r.ok) return { ok: true, data: (await r.json()) as CaseTrack };
   const body = (await r.json().catch(() => ({}))) as { message?: string; needs_word?: boolean };
   return { ok: false, needsWord: body.needs_word === true, message: body.message || "We could not look that up. Please try again." };
+}
+
+/** The child answers an officer from the tracking page. A closed case goes back to the officers. */
+export async function replyToCase(code: string, word: string, text: string): Promise<TrackResult> {
+  const r = await fetch(`${BASE}/api/case-reply`, {
+    method: "POST", headers: JSON_HEADERS, cache: "no-store", body: JSON.stringify({ code, word, text }),
+  });
+  if (r.ok) return { ok: true, data: (await r.json()) as CaseTrack };
+  const body = (await r.json().catch(() => ({}))) as { message?: string; needs_word?: boolean };
+  return { ok: false, needsWord: body.needs_word === true, message: body.message || "We could not send that. Please try again." };
+}
+
+/** A helper's voice reply, as a playable address. It needs the code and secret word, so it is fetched, not linked. */
+export async function getCaseAudio(code: string, word: string, file: string): Promise<string | null> {
+  const r = await fetch(`${BASE}/api/case-audio`, {
+    method: "POST", headers: JSON_HEADERS, cache: "no-store", body: JSON.stringify({ code, word, file }),
+  });
+  return r.ok ? URL.createObjectURL(await r.blob()) : null;
+}
+
+/** A voice note on a case the child already has. Needs the code, and the secret word if one was set. */
+export async function sendCaseVoice(
+  code: string, word: string, wav: Blob, spoken: SpokenLanguage, cues: Cues,
+): Promise<TrackResult> {
+  const form = new FormData();
+  form.append("code", code);
+  form.append("word", word);
+  form.append("audio", wav, "voice.wav");
+  form.append("spoken", spoken);
+  form.append("cues", JSON.stringify(cues));
+  const r = await fetch(`${BASE}/api/case-voice`, { method: "POST", body: form, cache: "no-store" });
+  if (r.ok) return { ok: true, data: (await r.json()) as CaseTrack };
+  const body = (await r.json().catch(() => ({}))) as { message?: string; needs_word?: boolean };
+  return { ok: false, needsWord: body.needs_word === true, message: body.message || "We could not send that voice note. Please try again." };
 }
 
 export const MAX_PROOF_BYTES = 8 * 1024 * 1024;
