@@ -81,5 +81,15 @@ def track(case, now=None) -> dict:
         "closed_at": case.closed_at.isoformat() if closed and case.closed_at else None,
         "took": human((end - case.created_at).total_seconds()),
         "goal": _goal(case),
-        "messages": [{"text": m.text, "at": m.created_at.isoformat()} for m in reversed(outgoing)],
+        "messages": [_shown(m) for m in reversed(outgoing)],
     }
+
+
+def _shown(message):
+    """A voice reply is shown as a playable note; everything else as its text."""
+    from channels import voice_replies
+
+    audio = voice_replies.name_from(message.text)
+    if audio:
+        return {"text": "Voice message from your helper", "audio": audio, "at": message.created_at.isoformat()}
+    return {"text": message.text, "at": message.created_at.isoformat()}
