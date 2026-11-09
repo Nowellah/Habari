@@ -1,4 +1,7 @@
-"""Optional zero-shot classifier for triage. Off unless AI_ZEROSHOT_MODEL is set and loads."""
+"""Optional zero-shot classifier for triage. Off unless AI_ZEROSHOT_MODEL is set and loads.
+
+AI_ZEROSHOT_DEVICE (for example cuda, mps or cpu) picks the hardware; unset lets the library choose.
+"""
 import os
 from functools import lru_cache
 
@@ -10,7 +13,9 @@ def zero_shot():
         return None
     try:
         from transformers import pipeline  # heavy, only imported when asked for
-        pipe = pipeline("zero-shot-classification", model=model)
+        device = os.getenv("AI_ZEROSHOT_DEVICE", "").strip()
+        kwargs = {"device": device} if device else {}
+        pipe = pipeline("zero-shot-classification", model=model, **kwargs)
     except Exception:
         return None
 
