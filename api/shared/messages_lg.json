@@ -134,6 +134,23 @@
     "rate_good": "Bulungi",
     "rate_ok": "Kale",
     "rate_bad": "Si bulungi",
-    "send_it": "Kiweereze"
+    "send_it": "Kiweereze",
+    "hurt_yes": "Yee, nkoseddwa",
+    "hurt_no": "Nedda, sikoseddwa"
+  },
+  "hurt_sorry": "Nsonyiwa nti kino kikutuuseeko.",
+  "hurt_notfault": "Si nsobi yo. Wakola bulungi okuntegeeza.",
+  "hurt_ask": "Okoseddwa?",
+  "hurt_yes_sorry": "Nsonyiwa nti okoseddwa.",
+  "hurt_yes_clinic": "Bambi tegeeza omukulu gw'okkiririzaamu, oba genda mu ddwaliro bakukebere.",
+  "hurt_yes_call": "Osobola n'okukubira {helpline} essaawa yonna. Tewali ssente.",
+  "hurt_no_glad": "Weebale. Nsanyuse nti tokoseddwa kati.",
+  "hurt_no_next": "Omuyambi ajja kusoma bye watutegeezezza alabe ani asobola okukukuuma.",
+  "share_more": "Waliwo ekirala ky'oyagala okutegeeza? Osobola okuwandiika, okwogera oba okuteekamu screenshots.",
+  "replies": {
+    "read": "Tusomye obubaka bwo. Omuyambi ali naawe. Toli mu buzibu.",
+    "safe_actions": "Bambi lekera awo okubaddamu, tosasula kintu, era tosiimuula bubaka. Kuuma erinnya ly'akozesa.",
+    "counsellor": "Omuwabuzi ajja kukuweereza leero. Bw'oba oli mu kabi kubira {helpline}, tewali ssente.",
+    "more_info": "Weebale. Bw'osobola, tutegeeze erinnya oba ennamba y'omuntu oyo, n'ekiseera lwe kyatandika."
   }
 }
