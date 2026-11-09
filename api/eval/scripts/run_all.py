@@ -1,14 +1,19 @@
 """Run the triage evaluation from a clean checkout.
 
     python eval/scripts/run_all.py
+    python eval/scripts/run_all.py --zeroshot facebook/bart-large-mnli
 
-Writes eval/results/metrics.json and eval/results/errors.csv. The /metrics page
+Writes eval/results/metrics.json and eval/results/errors.csv. With --zeroshot MODEL the
+zero-shot classifier is added on top of the rules and the results go to
+metrics_zeroshot_<model>.json and errors_zeroshot_<model>.csv, with the model, hardware and run time. The /metrics page
 shows them. The triage is scored on the message text alone (no child pick), which
 is harder than real use, where the child's own pick sets a floor.
 """
 import csv
 import json
+import platform
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -54,8 +59,15 @@ CAVEATS = [
 ]
 
 
+CLASSIFIER = None  # set by main() for a run with the zero-shot model
+
+
+def _triage(text):
+    return triage(text, classifier=CLASSIFIER)
+
+
 def score(rows):
-    preds = [triage(r["text"]) for r in rows]
+    preds = [_triage(r["text"]) for r in rows]
     gold_cat = [r["category"] for r in rows]
     pred_cat = [p["category"] for p in preds]
     gold_sev = [int(r["severity"]) for r in rows]
@@ -102,7 +114,7 @@ def score(rows):
 
 def score_benign(rows):
     """Harmless messages: any raised to severity 3 or 4 is a false alarm."""
-    preds = [triage(r["text"]) for r in rows]
+    preds = [_triage(r["text"]) for r in rows]
     alarms = [{"text": r["text"], "language": r["language"], "gold_category": "none",
                "pred_category": p["category"], "gold_severity": "1-2", "pred_severity": p["severity"],
                "error": "FALSE ALARM"} for r, p in zip(rows, preds) if p["severity"] >= 3]
@@ -111,7 +123,31 @@ def score_benign(rows):
             "ci95": metrics.wilson(len(alarms), n)}, alarms
 
 
-def main(out_dir=RESULTS):
+def _hardware():
+    info = {"machine": platform.platform(), "python": platform.python_version()}
+    try:
+        import torch
+        info["torch"] = torch.__version__
+        info["mps_available"] = bool(torch.backends.mps.is_available())
+        info["cuda_available"] = bool(torch.cuda.is_available())
+        if torch.cuda.is_available():
+            info["gpu"] = torch.cuda.get_device_name(0)
+    except Exception:
+        info["torch"] = "not installed"
+    return info
+
+
+def main(out_dir=RESULTS, zeroshot_model=None):
+    global CLASSIFIER
+    started = time.time()
+    if zeroshot_model:
+        import os
+        from ai_service.classifier import zero_shot
+        os.environ["AI_ZEROSHOT_MODEL"] = zeroshot_model
+        zero_shot.cache_clear()
+        CLASSIFIER = zero_shot()
+        if CLASSIFIER is None:
+            raise SystemExit(f"Could not load the zero-shot model {zeroshot_model}")
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     synthetic = [r for r in make_synthetic.generate() if r["split"] == "test"]
@@ -126,7 +162,11 @@ def main(out_dir=RESULTS):
         benign_scores, benign_errors = score_benign(list(csv.DictReader(f)))
     data = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "method": "lexicon rules v0.4 + rule engine (ai_service/triage.py), text only",
+        "method": ("lexicon rules v0.4 + rule engine + zero-shot classifier" if zeroshot_model
+                   else "lexicon rules v0.4 + rule engine (ai_service/triage.py), text only"),
+        "zeroshot_model": zeroshot_model or "",
+        "hardware": _hardware(),
+        "run_seconds": round(time.time() - started, 1),
         "target": "Recall of at least 0.90 on severity 3 and 4",
         "synthetic_test": syn_scores,
         "hard_test": hard_scores,
@@ -134,9 +174,10 @@ def main(out_dir=RESULTS):
         "benign_test": benign_scores,
         "caveats": CAVEATS,
     }
-    path = out_dir / "metrics.json"
+    suffix = "_zeroshot_" + zeroshot_model.split("/")[-1] if zeroshot_model else ""
+    path = out_dir / f"metrics{suffix}.json"
     path.write_text(json.dumps(data, indent=2), encoding="utf8")
-    with (out_dir / "errors.csv").open("w", newline="", encoding="utf8") as f:
+    with (out_dir / f"errors{suffix}.csv").open("w", newline="", encoding="utf8") as f:
         fields = ["set", "error", "language", "gold_category", "pred_category", "gold_severity", "pred_severity", "text"]
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
@@ -148,7 +189,8 @@ def main(out_dir=RESULTS):
 
 
 if __name__ == "__main__":
-    p = main()
+    model = sys.argv[sys.argv.index("--zeroshot") + 1] if "--zeroshot" in sys.argv else None
+    p = main(zeroshot_model=model)
     d = json.loads(p.read_text(encoding="utf8"))
     for name in ("synthetic_test", "hard_test", "hard_test_v2"):
         s = d[name]
@@ -159,4 +201,5 @@ if __name__ == "__main__":
     b = d["benign_test"]
     print(f"benign_test: n={b['n']}  false alarms={b['false_alarms']} "
           f"(rate {b['false_alarm_rate']:.2f}, 95% CI {b['ci95'][0]:.2f}-{b['ci95'][1]:.2f})")
-    print(f"wrote {p} and errors.csv")
+    print(f"hardware: {d['hardware']}  run time: {d['run_seconds']} s  model: {d['zeroshot_model'] or 'none'}")
+    print(f"wrote {p}")
