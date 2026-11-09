@@ -2,6 +2,7 @@ from django.conf import settings
 from django.http import Http404, HttpResponse, JsonResponse
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.static import serve
@@ -79,12 +80,30 @@ def _notifications_for(user):
 def officer_list(request):
     require_staff_role(request.user)
     labels = {k: p["short_en"] for k, p in picks().items()}
-    cases = [
-        {"case": c, "pick_label": labels.get(c.pick, "-"), "clock": sla.clock_state(c)}
-        for c in Case.objects.select_related("assigned_officer__user").order_by("-severity", "created_at")[:200]
-    ]
+    queryset = (
+        Case.objects.select_related("assigned_officer__user")
+        .annotate(voice_count=Count("evidence", filter=Q(evidence__kind="voice_note"), distinct=True),
+                  proof_count=Count("evidence", filter=Q(evidence__kind="proof_file"), distinct=True))
+        .order_by("-severity", "created_at")[:200]
+    )
+    cases = []
+    for c in queryset:
+        clock = sla.clock_state(c)
+        cases.append({
+            "case": c, "pick_label": labels.get(c.pick, "-"), "clock": clock,
+            "is_open": not c.status.startswith("closed"), "overdue": clock.get("colour") == "red",
+            "flag_list": c.flags[:3], "more_flags": max(len(c.flags) - 3, 0),
+        })
+    stats = {
+        "total": len(cases),
+        "open": sum(r["is_open"] for r in cases),
+        "urgent": sum(r["is_open"] and r["case"].severity == 4 for r in cases),
+        "overdue": sum(r["is_open"] and r["overdue"] for r in cases),
+        "voice": sum(r["case"].voice_count > 0 for r in cases),
+        "proof": sum(r["case"].proof_count > 0 for r in cases),
+    }
     return render(request, "dashboard/officer_list.html",
-                  {"cases": cases, "notifications": _notifications_for(request.user)})
+                  {"cases": cases, "stats": stats, "notifications": _notifications_for(request.user)})
 
 
 def metrics_page(request):
@@ -106,7 +125,32 @@ def metrics_page(request):
             used = [j for j in range(len(labels)) if any(r[j] for _, r in rows)]
             sets.append({"title": title, "s": s, "cm_labels": [labels[j] for j in used],
                          "cm_rows": [(name, [row[j] for j in used]) for name, row in rows]})
-    return render(request, "dashboard/metrics.html", {"data": data, "sets": sets})
+    return render(request, "dashboard/metrics.html", {"data": data, "sets": sets, "testbed": _testbed_runs()})
+
+
+def _testbed_runs():
+    """Evaluation runs that added a zero-shot model, done on the Testbed workstation."""
+    import json
+
+    runs = []
+    for path in sorted(settings.EVAL_RESULTS_DIR.glob("metrics_zeroshot_*.json")):
+        try:
+            d = json.loads(path.read_text(encoding="utf8"))
+            hard = d["hard_test_v2"]["severity_high"]
+            benign = d["benign_test"]
+        except (OSError, ValueError, KeyError):
+            continue
+        hardware = d.get("hardware") or {}
+        runs.append({
+            "model": d.get("zeroshot_model", path.stem),
+            "machine": hardware.get("machine", ""),
+            "gpu": "GPU (MPS)" if hardware.get("mps_available") else ("GPU (CUDA)" if hardware.get("cuda_available") else "CPU"),
+            "when": d.get("generated_at", ""),
+            "seconds": d.get("run_seconds"),
+            "caught": hard["true_positives"], "serious": hard["support"], "missed": hard["false_negatives"],
+            "false_alarms": benign["false_alarms"], "benign_n": benign["n"], "rate": benign["false_alarm_rate"],
+        })
+    return runs
 
 
 def feature_status(request):
