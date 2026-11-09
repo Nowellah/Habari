@@ -1,5 +1,5 @@
-export type SpokenLanguage = "en" | "lg";
 export type Language = "en" | "lg" | "sw" | "rn";
+export type SpokenLanguage = Language;
 
 export interface AgeChoice { value: string; label: string; hint: string }
 
@@ -16,9 +16,9 @@ export interface LanguageChoice { code: Language; name: string; note: string; fu
 
 export const LANGUAGES: LanguageChoice[] = [
   { code: "en", name: "English", note: "Fully supported", full: true },
-  { code: "lg", name: "Luganda", note: "Write or speak. Replies are in English for now", full: false },
-  { code: "sw", name: "Swahili", note: "Write. Replies are in English for now", full: false },
-  { code: "rn", name: "Runyankore", note: "Write. Replies are in English for now", full: false },
+  { code: "lg", name: "Luganda", note: "Write or speak. Replies are in Luganda (draft)", full: false },
+  { code: "sw", name: "Swahili", note: "Write or speak. Replies are in Swahili (draft)", full: false },
+  { code: "rn", name: "Runyankore", note: "Write or speak. Replies are in Runyankore (draft)", full: false },
 ];
 
 export function languageName(code: Language): string {
@@ -30,7 +30,7 @@ export function ageLabel(value: string | null): string | null {
   return found && found.value !== "none" ? found.label : null;
 }
 
-/** Voice input is offered for English and Luganda only. */
+/** A voice note starts in the language the child chose. */
 export function spokenLanguageFor(language: Language): SpokenLanguage {
-  return language === "lg" ? "lg" : "en";
+  return language;
 }
